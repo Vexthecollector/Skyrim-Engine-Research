@@ -1,34 +1,36 @@
-# When does a weakness affect damage on the same hit?
+# A resistance check can fall between two applications of the same weakness
 
-**WEEP · Weakness and Enchantment Effect Processing · Steam 1.6.1170**
+**Observed on Skyrim SE 1.6.1170, Steam.** A Dwarven Sphere showed 50 poison resistance immediately before and after a hit. During that hit, the engine evaluated a damaging poison at 100 resistance and rejected it.
 
-A resistance value sampled after an attack can differ from the value used to resolve its poison. In the Dwarven Sphere test the target showed 50 poison resistance after a hit, yet repeated applications of a damaging poison failed. A persistent 50-point reduction allowed damage at the same displayed resistance.
+The distinction that matters is **when an effect is accepted versus when its modifier starts**. A successful `MagicTarget::AddTarget` return did not guarantee that the next effect saw the new resistance.
 
-## What distinguished the two cases
+## A refresh, event by event
 
-| Test | Result |
-|---|---|
-| Summermyst weapon weakness plus poisoned ammunition | The target could show 50 after the hit without suffering the expected damage. |
-| Poisoned melee weapon with the weakness enchantment | The symptom also occurred without the ammunition plugin. |
-| Independent reduction already present at impact | Poison could affect the automaton. This rules out unconditional racial immunity in this test. |
-| WEEP ordering enabled | The Sphere took poison damage on the first hit and on repeated attacks. |
+The table reconstructs one hit from PoisonTrace 0.2.0. All rows refer to the same target. Times are relative to the beginning of the refresh. Within a millisecond, rows follow the recorded callback order. The numbers identify trace events, not engine function IDs.
 
-**Inferred mechanism.** Refreshing a weakness can remove the previous modifier before the new instance starts. A resistance check in that interval can see the full 100. A console reading after both operations cannot prove the intermediate value. Compare the temporary and permanent components as well as the total. Stacking the control reduction with an active weakness changes the comparison.
+| Time | Event | Poison resistance | Measurement |
+|---|---|---:|---|
+| 0 ms | 244, incoming weakness | 50 | The previous weakness is active. |
+| 0 ms | 246, previous PeakValueModifierEffect::Finish | 50 → 100 | The previous instance is 1.774 s into a 7.688 s duration. It had time left. |
+| 0 ms | 244, replacement added | | One added callback. AddTarget returned true. |
+| +1 ms | 275, Damage Health (0003EB42) | 100 | Resistance multiplier 0. AddTarget returned false with no added callback. |
+| +5 ms | 278, replacement PeakValueModifierEffect::Start | 100 → 50 | The new modifier is −50. |
+| +5 ms | 281, old instance OnRemove begins | | The older instance is identifiable by its elapsed time. |
 
-## What the implementation changes
+The old modifier stopped contributing at **Finish**. Waiting for the old instance’s **OnRemove** to identify that point would put it after the replacement had already started in this trace. The measured intervals are observations from one hit, not a required delay.
 
-WEEP tracks dependent effects within an attack. It distinguishes a weapon weakness, a weakness delivered by the poison, and other effects that depend on the affected resistances. It identifies detrimental Peak Value Modifier effects on resistance actor values 40–44. This filter describes WEEP’s scope, not every possible debuff a mod can implement.
+## Controls
 
-1. Process the weapon weakness. Record accepted instances and any relevant resistance increase when an old weakness is removed.
-2. Hold dependent poison weaknesses until the native submission finishes and tracked instances start, are suppressed or are removed.
-3. Resolve dependent damage after the relevant stages settle. A weakness resisted by the target cannot be assumed to have lowered resistance.
+- **First application.** At 15:59:19.498 the poison check returned zero at 100 resistance. At 15:59:19.502 the new weakness finished starting at 50. There was no prior weakness to refresh.
+- **Another refresh.** At 15:59:23.152 the earlier effect finished at 100 resistance. The next poison check again returned zero. The first refresh was not an isolated sample.
+- **Independent reduction.** With a persistent reduction already in place, the target could take poison damage. This rules out unconditional immunity for that target in this setup.
 
-The important distinction is between **submission** and **activation**. A fixed delay cannot tell whether an effect started or was rejected. The barrier waits only for accepted instances and releases a batch once. The refresh-only option separates repairing a replacement gap from deliberately granting same-hit amplification on a first application.
+The weakness and the damage had different resistance checks. The weakness recorded a 0.75 multiplier while the target had 25 magic resistance. That value is not the poison damage multiplier.
 
-## Reproduction and limits
+## How to reproduce
 
-Use the same target, poison and difficulty throughout. Check for poison damage over time separately from the physical hit. Compare an unenchanted weapon, a fresh weakness, a refresh before expiry and a persistent resistance reduction without the enchantment. Reset between trials. To isolate ordering within a mixture, also test one containing both weakness and damage against a susceptible target.
+Equip a weapon with a timed Weakness to Poison enchantment and apply a damaging poison. Hit a resistant target, then repeat before the weakness expires. Record resistance at entry and exit of Start and Finish, during the damage resistance check, and at AddTarget return. Correlate by target, source item, effect and elapsed time. Repeat with a persistent resistance reduction and no weakness enchantment.
 
-**Simulation.** The C++ replay covered reversed effect order, suppressed and removed effects, cancellation, stale work after a load, and a target unloading before dispatch. It does not establish how every enchantment mod resolves a hit. The vanilla-only case remains open.
+The test used Summermyst and a crafted poison during the WEEP investigation. The event order above comes from the diagnostic run. A mod-free reproduction and the ordering for other effect archetypes remain open.
 
-**Lookup.** The melee call is at `+6BAA04`, the projectile entry at `+7C97A0`. Other relevant callbacks are MagicTarget slots 1, 8 and 9 and PeakValueModifierEffect slots 0x14, 2 and 5. [Function index](../../Functions.md)
+[Function index](../../Functions.md#combat-and-inventory) · [Research index](../../README.md)

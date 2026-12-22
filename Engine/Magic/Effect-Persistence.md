@@ -60,9 +60,9 @@ Reconstructed logic of 34511, with descriptive names
 
 The second argument controls an extra flag, not whether the dispel is forced. The loop performs no filtering by caster, duration, friendliness, source form or follower status. Five direct calls to 34511 were found in the scanned code at +2EC9E8, +65E759, +676031, +682B1E and +68311F. Only the +682B1E path was established for these losses.
 
-## Why powerofthree's existing fix does not cover this
+## Permanent spells and temporary effects use different paths
 
-Tested with powerofthree’s Tweaks 1.18.0.1. Both bCastAddedSpellsOnLoad and bCastNoDeathDispelSpellsOnLoad were true. Both added-spell hooks resolved into po3_Tweaks.dll in the running process.
+Both bCastAddedSpellsOnLoad and bCastNoDeathDispelSpellsOnLoad were true. Both added-spell hooks resolved into po3_Tweaks.dll in the running process.
 
 [ReapplySpellsOnLoad.cpp](https://github.com/powerof3/po3-Tweaks/blob/master/src/Fixes/ReapplySpellsOnLoad.cpp) iterates the actor's addedSpells collection and uses PermanentMagicFunctor. Its cleanup explicitly checks IsPermanent(). A timed potion or a shield cast on a follower is an active effect, not a permanent addition to that collection. The separate no-death-dispel fix concerns dead actors.
 

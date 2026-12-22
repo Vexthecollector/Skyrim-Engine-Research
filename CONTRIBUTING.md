@@ -1,5 +1,7 @@
 # Contributing research
 
+Start with a question about Skyrim itself. State what another author could learn without installing the mod that led to the investigation. A compatibility workaround, a hook address or a passing plugin test alone is insufficient. Include mods as experimental conditions and label the behaviour they introduce.
+
 Open an issue for a question, conflicting trace or independent reproduction. For a new investigation, submit a Markdown report under `Engine/<topic>/` and link it from the README and function index.
 
 ## Report template

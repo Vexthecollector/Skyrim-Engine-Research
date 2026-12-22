@@ -1,31 +1,35 @@
-# Poisoned ammunition and inventory stack identity
+# Ammunition identity across inventory, equipment and projectile launch
 
-**APEX · Steam 1.6.1170**
+**Skyrim SE 1.6.1170, Steam.** Two inventory rows can refer to the same `TESAmmo` and represent different selections. A form ID alone cannot distinguish the rows. The inventory total also cannot establish which row paid for a shot.
 
-Two rows of Dwarven Arrows can refer to the same TESAmmo while carrying different poisons. The ammunition FormID identifies the arrow type. The worn extra-data row identifies the selected mixture. The HUD total can include ordinary arrows and several mixtures at once.
+## Three observations to collect
 
-## Three operations that need separate checks
-
-| Operation | Failure observed during development | How to check it |
+| Question | Where to look | What it establishes |
 |---|---|---|
-| Equip | Switching between rows of one ammo type could leave a stale equipped marker. | Switch from poison A to plain to another ammo type and check what the next shot actually consumes. |
-| Fire | A launch could consume a plain arrow while a coated row was selected. | Check both target damage and inventory deltas, including the final coated arrow. |
-| Receive | Picking up one ordinary arrow appeared to convert two existing plain arrows as well. | Start with 10 coated and 2 plain. Loot one plain arrow through QuickLoot. Expect 10 coated and 3 plain. |
+| How many arrows of this type exist? | The inventory count for the base form | Total quantity, including units without a distinct extra-data row. |
+| Which variant is marked equipped? | `InventoryEntryData::extraLists` and the `ExtraWorn` marker on an `ExtraDataList` | Selection at the time of inspection. Check for multiple marked rows before assuming a unique answer. |
+| What poison is attached to this launch? | `Projectile::LaunchData` fields `ammoSource` and `poison` | The ammo form and the poison passed at launch. Damage on impact still depends on the target. |
 
-That last report was 13 coated arrows. It establishes a count discrepancy. It does not prove that the engine always adds items to the largest row.
+The distinction was visible in a test with ordinary and poisoned arrows of the same base type. The HUD displayed the combined ammo count. Different poison effects could be delivered while the ammo form remained the same. APEX supplied the extra poison metadata and explicitly set the launch poison. This does **not** establish that Skyrim transfers a poison from an ammunition row to the projectile by itself.
 
-## Implementation and evidence
+## A count that hides a wrong result
 
-APEX keeps the original ammo form. It groups eligible rows by actual poison identity and uses the perk-adjusted coating count. Ordinary inventory can include loose units without an explicit row. Summing only extra-data rows can therefore undercount the supply.
+Start with three fatigue arrows and three venom arrows of the same type. Fire all three fatigue arrows with no free shots or pickups. A total of three is compatible with either of these outcomes.
 
-At launch, the plugin finds the worn row and checks its coating metadata, including ExtraPoison and ExtraTextDisplayData. It temporarily supplies the corresponding poison through Projectile::LaunchData when the launch has no existing poison. It clears only the pointer it supplied. A delayed inventory reconciliation compares the total and other mixtures. It must handle a free shot, an engine debit and an already depleted row differently.
+| Remaining rows | Total | Interpretation |
+|---|---:|---|
+| 3 venom | 3 | The selected group paid for all shots. |
+| 2 venom, 1 plain | 3 | One unit lost its coating. The aggregate count still balances. |
 
-**Worked example.** Start with 3 fatigue and 3 venom arrows, then shoot all 3 fatigue arrows. The expected result is 3 venom, zero fatigue and zero plain. A correct total of 3 can hide an incorrect split of 2 venom and 1 plain. On a recovered spent projectile, expect a plain arrow. A deliberately dropped, unused coated stack is a different case.
+The second outcome occurred during development. It demonstrates why the total is an insufficient measurement. The test did not isolate whether the engine or the inventory extension caused that conversion.
 
-## Verification
+## Replication protocol
 
-In-game tests covered switching, bows and bolts, final-dose damage, split stacks, container transfers and save reloads. A dropped and recovered stack could lose its favorite marker. The later QuickLoot case deserves its own regression test.
+1. At stable inventory, record the base ID, total, each explicit row’s count, worn marker and poison identity. Keep any difference between total and explicit counts separate.
+2. Switch between two variants without changing the base form. Repeat by switching to another base form. Compare the worn rows after each action.
+3. At launch record the ammo and poison separately. After inventory updates settle, compare each group and the total. Record free shots separately.
+4. Compare recovering a spent projectile, retrieving an unused dropped stack and looting an ordinary arrow. A change in the aggregate count alone cannot identify the receiving row.
 
-**Simulation.** The receive and switching harnesses passed a late +1 pickup, +200 plain arrows, mixed shots, alternate coatings, protected references, refusal to unequip and stale switch requests. These simulations do not verify a specific QuickLoot build in a running game.
+**Open question.** A pickup with ten coated and two plain arrows appeared to produce thirteen coated arrows after looting one plain arrow. That observation does not demonstrate a largest-stack rule. It needs a controlled comparison across pickup paths with row counts captured before and after the transfer.
 
-**Lookup.** Search the [function index](../../Functions.md) for 40481, 16024, 44108 and 38894. These sites serve different parts of the operation. A successful inventory update alone does not demonstrate projectile delivery.
+[Function index](../../Functions.md#combat-and-inventory) · [Research index](../../README.md)

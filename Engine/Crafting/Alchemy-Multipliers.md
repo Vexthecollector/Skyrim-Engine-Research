@@ -1,42 +1,39 @@
-# Measuring alchemy multipliers without losing conversion factors
+# How perk entries change an alchemy effect’s magnitude
 
-**AlchemyTrace · Steam 1.6.1170 · modded alchemy**
+**Skyrim SE 1.6.1170, Steam.** In a Damage Health trace, each perk entry received the preceding entry’s result. Two successive 15% increases turned 6.871909 into 9.088099. That is a combined increase of 32.25%, consistent with multiplication of the running value.
 
-For Blue Mountain Flower and Deathbell the crafting preview showed 85 damage per second with all buffs, 40 without equipment and 30 without equipment at an ordinary table. Those were rounded Alchemy Plus previews. Dividing 40 by 30 does not recover the exact laboratory perk multiplier.
+## Three measurements with the same ingredients
 
-## Trace of one Damage Health calculation
+The test combined Blue Mountain Flower and Deathbell at Alchemy 98. All three samples had the same initial input of 5.56, effect `0003EB42` and recorded scale of 8.88. The sample numbers refer to the AlchemyTrace 0.1.0 capture.
 
-The archived diagnostic captured effect `0003EB42` at skill 98. Each row shows the value passed to the next perk operation. Plugin-local IDs omit the test load-order prefix.
+| Setup | Sample | Perk output | Output × scale | In-game preview |
+|---|---:|---:|---:|---:|
+| Equipment and upgraded lab | 1 | 9.088099 | 80.7023 | 85 |
+| No equipment, upgraded lab | 17 | 4.218106 | 37.4568 | 40 |
+| No equipment, ordinary lab | 20 | 3.374485 | 29.9654 | 30 |
 
-| Entry | Observed factor | Output |
-|---|---:|---:|
-| Initial input | | 5.560000 |
-| 00058217 | 1.49 | 8.284400 |
-| 000C07CA | 1.40 | 11.598160 |
-| Ordinator Advanced Lab, local 03D694 | 1.25 | 14.497700 |
-| CACO conversion, local 07504E | 0.20 | 2.899540 |
-| 000CF788 | 2.37 | 6.871909 |
-| Additional modifier | 1.15 | 7.902695 |
-| Additional modifier | 1.15 | 9.088099 |
+**The workstation comparison isolates a 25% increase.** Dividing the two unequipped perk outputs gives 4.218106 / 3.374485 ≈ 1.25. Dividing the displayed values gives 40 / 30 ≈ 1.33. The preview includes later processing in a setup with Alchemy Plus. The trace alone cannot assign all of that difference to rounding.
 
-The recorded scale was 8.88. The intermediate magnitude was therefore **80.7023** before later adjustments. A later preview of 85 does not identify which subsequent step changed the result.
+## Running values for sample 1
 
-## Compare the same input three ways
+| Perk or entry | Operation code | Observed ratio | Output |
+|---|---:|---:|---:|
+| 00058217 | 14 | 1.49 | 8.284400 |
+| 000C07CA | 3 | 1.40 | 11.598160 |
+| Ordinator Advanced Lab, local 03D694 | 3 | 1.25 | 14.497700 |
+| CACO conversion, local 07504E | 3 | 0.20 | 2.899540 |
+| 000CF788 | 14 | 2.37 | 6.871909 |
+| First additional modifier | 3 | 1.15 | 7.902695 |
+| Second additional modifier | 3 | 1.15 | 9.088099 |
 
-| Model | Calculation | Intermediate magnitude |
-|---|---|---:|
-| Original | 5.56 × 8.88 × 0.20 × 8.172751 | 80.70 |
-| All positive bonuses added | 5.56 × 8.88 × 0.20 × 3.81 | 37.62 |
-| Advanced Lab kept separate | 5.56 × 8.88 × 0.20 × 1.25 × 3.56 | 43.94 |
+Removing equipment changed the measured ratio at 000CF788 from 2.37 to 1.10. Switching to the ordinary table then removed the 1.25 entry while the 0.20 factor remained. Treating every operation as a positive bonus would miss the reduction in the middle of the calculation.
 
-The third row is the later configuration. Moving the 25% bonus outside the additive pool first subtracts 0.25 from 3.81. Multiplying 3.81 by 1.25 would count the lab twice.
+## How to measure this independently
 
-## How to measure it
+On the tested build, two crafting calls in function 51289 dispatch to 23526. At the observed perk visitor (23527), the argument array was at visitor offset `+0x18`. Its first entry pointed to the running float. Compare this pointer to the one passed into the crafting dispatch to distinguish unrelated nested operations.
 
-Capture the input and output of each matching perk visitor on the crafting float. Record the owner and entry index. AlchemyTrace follows operations 3, 13 and 14 and excludes unrelated nested visits by comparing the argument pointer. The observer derives a factor from output divided by input, so it skips zero inputs. Ratios are local observations, not proof that the same factor applies at every skill level.
+Record the float immediately before and after each visitor call. Record the perk owner, entry index and operation even when two entries have equal ratios. For nonzero input, divide output by input to recover the local factor. For zero input, record the absolute values instead.
 
-Only replace the factors selected by the model. Multiply the native result by the replacement factor divided by their original product. This leaves the CACO conversion in place. Explicit exclusions can bypass the transformation entirely.
+**Scope.** These samples establish how the observed entries combined on this effect. They do not establish that all perk operations multiply, that the factors are constant across skill levels, or that duration uses the same factors.
 
-**Simulation.** The visitor test covered the original calculation, diminishing returns, additive stacking, a separate multiplier, a disabled entry and a skipped effect. The table above uses recorded inputs, not six additional in-game trials.
-
-**Lookup.** Both crafting sites are inside Address Library ID 51289. See the [function index](../../Functions.md).
+[Function index](../../Functions.md#crafting) · [Research index](../../README.md)

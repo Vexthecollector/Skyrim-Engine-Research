@@ -1,30 +1,20 @@
 # Skyrim Engine Research
 
-A searchable collection of Skyrim Special Edition engine investigations for mod authors. Each report connects an in-game symptom to a reproducible test and the engine functions involved.
+What does Skyrim do between an action and the result a player sees? These notes pair observations from a running game with the engine calls, data structures and controls needed to investigate them.
 
-## Investigations
+## Findings
 
-| Question | Finding | Tested runtime |
-|---|---|---|
-| [Why do follower buffs disappear during travel?](Engine/Magic/Effect-Persistence.md) | The actor unload path forces a dispel of remaining effects. Followers that stayed loaded kept their buffs, even on the same trip. | Steam 1.6.1170 |
-| [Why can a poison fail after a weakness enchantment?](Engine/Magic/Weakness-Ordering.md) | WEEP distinguishes effect submission from activation and separates refresh handling from first-hit amplification. | Steam 1.6.1170 |
-| [Which ammunition row did the game consume?](Engine/Inventory/Ammo-Stacks.md) | APEX tracks the equipped mixture, projectile poison and inventory debit separately. | Steam 1.6.1170 |
-| [How do crafting bonuses combine?](Engine/Crafting/Alchemy-Multipliers.md) | A worked AlchemyTrace example compares three ways to combine bonuses while preserving a conversion factor. | Steam 1.6.1170 |
-| [Why are retort recipes hidden?](Engine/Crafting/Recipe-Counts.md) | SCIE can expose stored ingredients while a recipe condition still checks the carried inventory. | Steam 1.6.1170 |
-| [Why does airship travel cost a Travel Pack?](Engine/Travel/Dev-Aveza.md) | The Dev Aveza can enter Journeyman’s ordinary map path. The charge can persist separately from travel permission. | Steam 1.6.1170 and 1.7.104 |
+| Question | What the evidence shows |
+|---|---|
+| [When does a resistance modifier take effect?](Engine/Magic/Weakness-Ordering.md) | During a refresh, poison resistance went from 50 to 100 and back to 50. The poison check fell inside that gap, after the new weakness had been accepted. |
+| [Why do follower buffs disappear during travel?](Engine/Magic/Effect-Persistence.md) | On the same trip, the actor that unloaded lost its shield. Two actors that stayed loaded kept their potions. The unload path forced a dispel on every remaining effect it visited. |
+| [How do multiple perk entries change an alchemy effect?](Engine/Crafting/Alchemy-Multipliers.md) | Seven consecutive entries modified the same magnitude. Comparing two workstations isolated a factor of 1.25 before the rounded preview. |
+| [What identifies an equipped ammunition stack?](Engine/Inventory/Ammo-Stacks.md) | One ammo form can have multiple extra-data rows. The worn row, total count and projectile poison answer different questions. |
 
-## Find a function
+## Using the evidence
 
-Search the [function index](Functions.md) by Address Library ID, executable offset or class name. For example, a trace containing `SkyrimSE.exe+5C288C` leads to the call inside function `34511`. The return address and the instruction that made the call differ by five bytes in this case.
+These investigations used **Skyrim SE 1.6.1170 on Steam with mods installed**. A mod can expose an engine path that is hard to exercise in ordinary gameplay. The reports identify those conditions and distinguish measured events from inferred causes. Results should be checked independently on other builds.
 
-## Reading the evidence
-
-- **Verified** means the runtime trace and inspected code agree.
-- **Observed** means a test produced the result under the documented conditions.
-- **Inferred** means the code suggests an explanation that still needs a controlled test.
-- **Open** identifies a question that the evidence does not settle.
-- **Ruled out** records a proposed explanation contradicted by a test, within that test’s scope.
-
-Offsets apply to the specified executable. Descriptive function names and pseudocode are reconstructions. Treat them as research notes when choosing hook sites.
+Search the [function index](Functions.md) by Address Library ID or executable offset. For example, a trace containing `SkyrimSE.exe+5C288C` leads to a call inside function `34511`. The trace records the return address, five bytes after the call instruction.
 
 [Contribute a finding or replication](CONTRIBUTING.md)
