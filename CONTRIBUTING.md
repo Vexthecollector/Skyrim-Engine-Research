@@ -1,16 +1,24 @@
-# Contributing research
+# Contributing engine research
 
-Start with a question about Skyrim itself. State what another author could learn without installing the mod that led to the investigation. A compatibility workaround, a hook address or a passing plugin test alone is insufficient. Include mods as experimental conditions and label the behaviour they introduce.
+A report should teach a developer something about Skyrim that remains useful outside the mod that exposed it. Name the engine mechanism in the title. State the finding in the opening paragraph and in the README entry. Both should make sense to a reader unfamiliar with the test setup.
 
-Open an issue for a question, conflicting trace or independent reproduction. For a new investigation, submit a Markdown report under `Engine/<topic>/` and link it from the README and function index.
+For example, “Multiplicative perk entries compound on the running magnitude” describes the mechanism. “The upgraded lab produced a stronger potion” belongs in the evidence.
 
-## Report template
+## Report structure
 
-1. **Question and result.** What did the player see? What did the test establish?
-2. **Environment.** Identify the executable version, platform, relevant plugins and settings.
-3. **Method.** Include a minimal reproduction, a control and the measurements that distinguish competing explanations.
-4. **Evidence.** Give the event sequence, relevant values and short sanitized trace excerpts. Separate observations from inferences.
-5. **Functions.** Distinguish Address Library IDs, entry points, call sites and return addresses. State which builds were checked.
-6. **Limits.** Record counterexamples, inconclusive tests and the next useful experiment.
+1. **Engine behaviour** — Lead with the specific behaviour and the conditions under which it occurs. Use a descriptive title such as “Active effect persistence during actor unload”.
+2. **Technical explanation** — Identify the relevant structures, functions and order of operations. Distinguish a function entry, call instruction, hook site and return address. Label reconstructed names and pseudocode.
+3. **Implications for mod authors** — Explain what to measure, which assumptions can fail and how to distinguish similar symptoms.
+4. **Supporting evidence** — Give the runtime, platform, relevant plugins and settings. Include a reproducible procedure, a control and the measurements. Identify anything introduced by a plugin. Separate gameplay observations, disassembly, simulations and inference.
+5. **Limitations** — State where the finding may not apply. Include counterexamples and the next test that would resolve an open question.
 
-Use your own descriptions and pseudocode. Link to upstream code. Leave out game binaries, memory dumps, saves, credentials, personal paths and unrelated logs.
+## Review checklist
+
+- Can another author use the finding without knowing the character, destination or mod list?
+- Does the evidence support the scope of the claim? One observed callback order does not establish a universal timing guarantee.
+- Does the report distinguish native behaviour from a workaround? A passing plugin test alone establishes only the tested implementation’s behaviour.
+- Are the examples sanitized and the links, calculations and offsets checked?
+
+Open an issue for a replication or conflicting observation. For a new report, submit a Markdown file under `Engine/<topic>/` and update the [research index](README.md) and [function index](Functions.md). Keep existing paths when revising a report so published links continue to work.
+
+Use original descriptions and pseudocode. Link to upstream code. Omit binaries, saves, memory dumps, credentials, personal paths and unrelated logs.

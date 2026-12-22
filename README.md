@@ -1,20 +1,20 @@
 # Skyrim Engine Research
 
-What does Skyrim do between an action and the result a player sees? These notes pair observations from a running game with the engine calls, data structures and controls needed to investigate them.
+Reference notes on Skyrim Special Edition engine behaviour for mod authors. Each report explains a mechanism, its implications for development, and the evidence behind it.
 
-## Findings
+## Engine behaviour
 
-| Question | What the evidence shows |
+| Topic | Finding |
 |---|---|
-| [When does a resistance modifier take effect?](Engine/Magic/Weakness-Ordering.md) | During a refresh, poison resistance went from 50 to 100 and back to 50. The poison check fell inside that gap, after the new weakness had been accepted. |
-| [Why do follower buffs disappear during travel?](Engine/Magic/Effect-Persistence.md) | On the same trip, the actor that unloaded lost its shield. Two actors that stayed loaded kept their potions. The unload path forced a dispel on every remaining effect it visited. |
-| [How do multiple perk entries change an alchemy effect?](Engine/Crafting/Alchemy-Multipliers.md) | Seven consecutive entries modified the same magnitude. Comparing two workstations isolated a factor of 1.25 before the rounded preview. |
-| [What identifies an equipped ammunition stack?](Engine/Inventory/Ammo-Stacks.md) | One ammo form can have multiple extra-data rows. The worn row, total count and projectile poison answer different questions. |
+| [Magic effect processing order](Engine/Magic/Weakness-Ordering.md) | Skyrim can check resistance after accepting a replacement weakness but before the new modifier takes effect. During that interval the previous modifier may already have expired or been removed. |
+| [Active effect persistence](Engine/Magic/Effect-Persistence.md) | During actor unload, Skyrim calls `Dispel(true)` on each remaining active effect. Temporary buffs can disappear even with time left on their timers. Cell detachment alone does not imply an unload. |
+| [Alchemy magnitude calculation](Engine/Crafting/Alchemy-Multipliers.md) | Multiplicative perk entries act on the running magnitude, so their bonuses compound. Two successive 15% increases yield a 32.25% increase. |
+| [Ammunition stack identity](Engine/Inventory/Ammo-Stacks.md) | Several stacks can share one ammunition FormID. `ExtraWorn` marks the equipped stack on its `ExtraDataList`. The base form’s inventory count covers all variants. |
 
-## Using the evidence
+## Reference and scope
 
-These investigations used **Skyrim SE 1.6.1170 on Steam with mods installed**. A mod can expose an engine path that is hard to exercise in ordinary gameplay. The reports identify those conditions and distinguish measured events from inferred causes. Results should be checked independently on other builds.
+The [function index](Functions.md) maps Address Library IDs to executable offsets and related findings. For example, `SkyrimSE.exe+5C288C` is the return address of a call inside function 34511.
 
-Search the [function index](Functions.md) by Address Library ID or executable offset. For example, a trace containing `SkyrimSE.exe+5C288C` leads to a call inside function `34511`. The trace records the return address, five bytes after the call instruction.
+The reports cover **Skyrim SE 1.6.1170 on Steam** with mods installed. Each identifies which behaviour the engine exposed, which inputs came from mods, and what remains unverified. Check addresses and behaviour independently before applying them to another runtime.
 
-[Contribute a finding or replication](CONTRIBUTING.md)
+[Contribute research or report a counterexample](CONTRIBUTING.md)
